@@ -1,0 +1,47 @@
+/* 年次グラフは Quaestor の暗色テーマに合わせる。 */
+.income-history {
+  --ih-series-1: #338ced;
+  --ih-series-2: #e76624;
+  --ih-series-3: #00a888;
+  --ih-series-4: #d28e05;
+  --ih-series-5: #e24d8b;
+  --ih-grid: var(--c-border);
+  --ih-hover: var(--c-muted);
+  --ih-text-secondary: var(--c-subtle);
+  --ih-surface: var(--c-surface);
+}
+.income-history-chart {
+  position: relative;
+}
+.income-history-plot {
+  overflow-x: auto;
+}
+.income-history-tooltip {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  max-width: calc(100% - 16px);
+  background: var(--ih-surface);
+  border: 1px solid var(--ih-grid);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  min-width: 180px;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.income-history-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  margin: 4px 0 8px;
+}
+.income-history-legend span.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}

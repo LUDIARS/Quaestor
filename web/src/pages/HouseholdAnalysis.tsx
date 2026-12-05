@@ -3,6 +3,7 @@ import { HouseholdEvaluationCard } from "../components/HouseholdEvaluationCard";
 import type { HouseholdEvaluation } from "../../../src/shared/household-evaluation";
 import { HouseholdCashFlowCard } from "../components/HouseholdCashFlowCard";
 import { HouseholdSavingSuggestions } from "../components/HouseholdSavingSuggestions";
+import { IncomeHistoryCard } from "../components/income-history/IncomeHistoryCard";
 import type { HouseholdCashFlow, SavingSuggestion } from "../../../src/shared/household-cash-flow";
 
 /** 家計分析ページ: 週 / 月 / 3ヶ月 / 6ヶ月 / 1年 で費目別・場所別・地点別・決済手段別・日別を見る。 API は /v1/household/analysis。
@@ -61,6 +62,7 @@ export function HouseholdAnalysis() {
         <label>基準日 <input type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} /></label>
       </div>
       {err && <p className="error">{err}</p>}
+      <IncomeHistoryCard />
       {data && (
         <>
           <p>

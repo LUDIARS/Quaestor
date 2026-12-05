@@ -6,6 +6,7 @@
     { "glob": "web/*", "layer": "presentation" },
     { "glob": "web/src/*", "layer": "presentation" },
     { "glob": "web/src/components/*", "layer": "presentation" },
+    { "glob": "web/src/components/income-history/*", "layer": "presentation" },
     { "glob": "web/src/components/ocr-evolution/*", "layer": "presentation" },
     { "glob": "web/src/lib/*", "layer": "presentation" },
     { "glob": "web/src/pages/*", "layer": "presentation" },

@@ -667,6 +667,7 @@ export function buildApp(deps: AppDeps): Hono {
   }));
   app.route("/v1/household", householdRouter({
     analysis: { db: deps.db, rules, classifier: householdClassifier },
+    incomeHistory: { db: deps.db, rules: costRules },
     categories: householdCategories,
     rules: householdRules,
     classifier: householdClassifier,

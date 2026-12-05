@@ -12,6 +12,7 @@ import type { HouseholdRulesRepo } from "../db/household-rules-repo.js";
 import type { HouseholdClassifier } from "../services/household/household-classifier.js";
 import { ANALYSIS_WINDOWS } from "../services/household/analysis-windows.js";
 import { analyzeHousehold, type HouseholdAnalysisDeps } from "../services/household/household-analysis.js";
+import { buildIncomeHistory, type IncomeHistoryDeps } from "../services/household/income-history.js";
 import { isIsoDate } from "../shared/text.js";
 
 const AnalysisQuery = z.object({
@@ -44,6 +45,8 @@ export interface HouseholdApiDeps {
   categories: HouseholdCategoriesRepo;
   rules: HouseholdRulesRepo;
   classifier: HouseholdClassifier;
+  /** 年次の収入・支出グラフ (SPEC-INCOME-HISTORY-003)。 未指定なら /income-history は 404 */
+  incomeHistory?: IncomeHistoryDeps;
   /** テストで固定するための「今日」 */
   today?: () => string;
 }
@@ -94,6 +97,12 @@ export function householdRouter(deps: HouseholdApiDeps): Hono {
   });
 
   app.get("/windows", (c) => c.json({ windows: ANALYSIS_WINDOWS }));
+
+  app.get("/income-history", (c) => {
+    c.header("Cache-Control", "no-store");
+    if (!deps.incomeHistory) return c.json({ error: "not configured" }, 404);
+    return c.json(buildIncomeHistory(deps.incomeHistory, today()));
+  });
 
   // ---- categories ----
   app.get("/categories", (c) => c.json({ items: deps.categories.list() }));
