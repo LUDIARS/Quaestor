@@ -782,6 +782,45 @@ const STATEMENTS: string[] = [
   )`,
 
   `CREATE INDEX IF NOT EXISTS idx_cost_rules_priority ON cost_rules(enabled, priority)`,
+
+  // v22: 書類スキャン (spec/feature/scan-documents.md)。 レシートとは別の受け皿で、 給与明細・源泉徴収票・
+  //      検収書などを汎用の形 (種類名 / 発行元 / 日付 / 主な金額 / 項目一覧) で持つ。
+  //      source_receipt_id はレシートスキャンから移した書類の元レシート (取り込み残しの振り分け)。
+  `CREATE TABLE IF NOT EXISTS scanned_documents (
+    id                TEXT PRIMARY KEY,
+    captured_at       INTEGER NOT NULL,
+    image_path        TEXT,                                               -- receipts と同じ画像ルートからの相対 path
+    ocr_status        TEXT NOT NULL DEFAULT 'pending'
+                      CHECK (ocr_status IN ('pending','processing','done','failed','manual')),
+    doc_type          TEXT,                                               -- 種類名 (日本語、 LLM が付ける)
+    title             TEXT,
+    issuer            TEXT,
+    date              TEXT,                                               -- ISO yyyy-mm-dd
+    amount            INTEGER,                                            -- 主な金額 (円)
+    amount_label      TEXT,
+    fields            TEXT,                                               -- JSON: [{key, label, value}]
+    format_key        TEXT,                                               -- 同じ形の書類を束ねるキー (種類名|発行元)
+    ocr_raw           TEXT,
+    metadata          TEXT,
+    source_receipt_id TEXT REFERENCES receipts(id) ON DELETE SET NULL,
+    created_at        INTEGER NOT NULL,
+    updated_at        INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_scanned_documents_captured ON scanned_documents(captured_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_scanned_documents_format ON scanned_documents(format_key)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_scanned_documents_source_receipt
+     ON scanned_documents(source_receipt_id) WHERE source_receipt_id IS NOT NULL`,
+
+  // v22: 書類フォーマット。 同じ形 (format_key) の書類が 2 枚以上そろったら、 共通項目をここに置く。
+  `CREATE TABLE IF NOT EXISTS document_formats (
+    format_key   TEXT PRIMARY KEY,
+    doc_type     TEXT NOT NULL,
+    issuer       TEXT,
+    fields       TEXT NOT NULL,                                           -- JSON: [{key, label}]
+    sample_count INTEGER NOT NULL,
+    created_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL
+  )`,
 ];
 
 export function applyMigrations(db: Database.Database): void {
@@ -898,7 +937,11 @@ export function applyMigrations(db: Database.Database): void {
   //      mail_messages.kind の CHECK に ci_failure / dependabot を足す。 忘れると分類は通るのに
   //      claim() が実行時に constraint failed で静かに落ちる。
   migrateMailMessageKinds(db);
-  db.pragma("user_version = 21");
+  // v22: 書類スキャン (spec/feature/scan-documents.md SPEC-SCAN-DOC-003)。 書類スキャンへ移したレシートは
+  //      消さずに移し先を残し、 レシート一覧・取り込み残しから外す。
+  ensureColumn(db, "receipts", "moved_to_document_id", "TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_receipts_moved ON receipts(moved_to_document_id)");
+  db.pragma("user_version = 22");
 }
 
 /**

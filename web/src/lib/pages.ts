@@ -3,7 +3,7 @@
 
 export type Page =
   | "dashboard" | "bookkeeping" | "financial" | "depreciation" | "apportionment-sheet"
-  | "scan" | "receipts" | "imports" | "profiles" | "transactions" | "reconcile"
+  | "scan" | "receipts" | "documents" | "imports" | "profiles" | "transactions" | "reconcile"
   | "household" | "cost-structure" | "invest" | "portfolio"
   | "invoices" | "business-plan" | "subsidies"
   | "export" | "settings" | "mail-history";
@@ -26,6 +26,7 @@ export const PAGES: readonly PageDef[] = [
   { key: "apportionment-sheet", label: "按分シート", section: "記帳" },
   { key: "scan", label: "スキャン", section: "取込" },
   { key: "receipts", label: "レシート", section: "取込" },
+  { key: "documents", label: "書類", section: "取込" },
   { key: "imports", label: "明細取込", section: "取込" },
   { key: "mail-history", label: "メール解析履歴", section: "取込" },
   { key: "profiles", label: "明細プロファイル", section: "取込" },

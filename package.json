@@ -22,7 +22,8 @@
     "tauri": "cargo --manifest-path src-tauri/Cargo.toml",
     "tauri:dev": "cargo run --manifest-path src-tauri/Cargo.toml",
     "tauri:build": "cargo build --release --manifest-path src-tauri/Cargo.toml",
-    "sample:label": "tsx src/cli/sample-label.ts"
+    "sample:label": "tsx src/cli/sample-label.ts",
+    "scan:triage": "tsx src/cli/scan-triage.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

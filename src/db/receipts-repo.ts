@@ -34,6 +34,11 @@ export interface ReceiptRow {
   sample_source: SampleSource | null;
   /** JSON 配列 (内容タグ) */
   content_tags: string | null;
+  /**
+   * 書類スキャンへ移した先の scanned_documents.id (v22)。 NULL = レシートのまま。
+   * 移したレシートは消さずに残し、 一覧・取り込み残し・後付けラベルの対象から外す。
+   */
+  moved_to_document_id?: string | null;
 }
 
 export interface ReceiptItem {
@@ -160,7 +165,7 @@ export class ReceiptsRepo {
       .prepare(
         `SELECT * FROM receipts
          WHERE sample_role IS NULL AND sample_source IS NOT 'manual' AND image_path IS NOT NULL
-           AND ocr_status IN ('done','manual','failed')
+           AND ocr_status IN ('done','manual','failed') AND moved_to_document_id IS NULL
          ORDER BY captured_at ASC, id ASC
          LIMIT ?`,
       )
@@ -172,7 +177,7 @@ export class ReceiptsRepo {
       .prepare(
         `SELECT COUNT(*) AS c FROM receipts
          WHERE sample_role IS NULL AND sample_source IS NOT 'manual' AND image_path IS NOT NULL
-           AND ocr_status IN ('done','manual','failed')`,
+           AND ocr_status IN ('done','manual','failed') AND moved_to_document_id IS NULL`,
       )
       .get() as { c: number };
     return r.c;
@@ -304,6 +309,35 @@ export class ReceiptsRepo {
     return r.changes > 0;
   }
 
+  /**
+   * 取り込み残し (未投入・書類スキャンへ未移動・画像あり・OCR 済み) のうち、 レシートとして
+   * 投入できていない種別のもの (receipt / handwritten 以外) と OCR 失敗を撮影順に返す。
+   * 振り分け CLI (spec SPEC-SCAN-DOC-004) の母集団。
+   */
+  listUncommittedForTriage(limit: number = 1000): ReceiptRow[] {
+    return this.db
+      .prepare(
+        `SELECT * FROM receipts
+         WHERE committed_at IS NULL AND moved_to_document_id IS NULL AND image_path IS NOT NULL
+           AND ocr_status IN ('done','manual','failed')
+           AND (doc_kind NOT IN ('receipt','handwritten') OR ocr_status = 'failed')
+         ORDER BY captured_at ASC, id ASC
+         LIMIT ?`,
+      )
+      .all(limit) as ReceiptRow[];
+  }
+
+  /** 書類スキャンへ移した印を付ける。 未投入・未移動の行だけ。 */
+  markMovedToDocument(id: string, documentId: string): boolean {
+    const r = this.db
+      .prepare(
+        `UPDATE receipts SET moved_to_document_id = ?, updated_at = ?
+         WHERE id = ? AND committed_at IS NULL AND moved_to_document_id IS NULL`,
+      )
+      .run(documentId, nowSec(), id);
+    return r.changes > 0;
+  }
+
   delete(id: string): boolean {
     const r = this.db.prepare(`DELETE FROM receipts WHERE id = ?`).run(id);
     return r.changes > 0;
@@ -311,14 +345,15 @@ export class ReceiptsRepo {
 }
 
 function buildWhere(filter: ListFilter): { whereSql: string; params: Record<string, unknown> } {
-  const where: string[] = [];
+  // 書類スキャンへ移したレシートは一覧に出さない (移し先は scanned_documents)
+  const where: string[] = ["moved_to_document_id IS NULL"];
   const params: Record<string, unknown> = {};
   if (filter.status) { where.push("ocr_status = @status"); params.status = filter.status; }
   if (filter.date_from) { where.push("date >= @date_from"); params.date_from = filter.date_from; }
   if (filter.date_to) { where.push("date <= @date_to"); params.date_to = filter.date_to; }
   if (filter.doc_kind) { where.push("doc_kind = @doc_kind"); params.doc_kind = filter.doc_kind; }
   if (filter.sample_role) { where.push("sample_role = @sample_role"); params.sample_role = filter.sample_role; }
-  return { whereSql: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
+  return { whereSql: `WHERE ${where.join(" AND ")}`, params };
 }
 
 function nowSec(): number {

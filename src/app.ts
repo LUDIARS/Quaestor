@@ -62,6 +62,9 @@ import { importsRouter } from "./api/imports.js";
 import { accountCodesRouter } from "./api/account-codes.js";
 import { apportionmentRulesRouter } from "./api/apportionment-rules.js";
 import { receiptsRouter } from "./api/receipts.js";
+import { documentsRouter } from "./api/documents.js";
+import { ScannedDocumentsRepo } from "./db/scanned-documents-repo.js";
+import { DocumentFormatsRepo } from "./db/document-formats-repo.js";
 import { reconciliationsRouter } from "./api/reconciliations.js";
 import { exportsRouter } from "./api/exports.js";
 import { invoicesRouter } from "./api/invoices.js";
@@ -331,6 +334,9 @@ export function buildApp(deps: AppDeps): Hono {
     enabled: deps.autoIntake ?? true,
     logger: deps.logger ? { warn: (f, m) => deps.logger?.warn(f as Record<string, unknown>, m as string | undefined) } : undefined,
   });
+  // 書類スキャン (spec/feature/scan-documents.md)。 レシートとは別の受け皿で、 明細だけは receiptIntake へ流す
+  const scannedDocuments = new ScannedDocumentsRepo(deps.db);
+  const documentFormats = new DocumentFormatsRepo(deps.db);
   const invoices = new InvoicesRepo(deps.db);
   const invoiceShares = new InvoiceShareRepo(deps.db);
   const invoiceDeliveryContacts = new InvoiceDeliveryContactsRepo(deps.db);
@@ -625,6 +631,15 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/v1/apportionment-rules", apportionmentRulesRouter({ repo: rules }));
   app.route("/v1/apportionment-advisor", apportionmentAdvisorRouter({ advisor: apportionmentAdvisor }));
   app.route("/v1/receipts", receiptsRouter({ repo: receipts, storage, ocr, dataset: trainingDataset, diffEvaluator, intake: receiptIntake, destinations: kindDestinations, claudeCodeModel: deps.ocrClaudeCodeModel, detect: receiptDetect }));
+  app.route("/v1/documents", documentsRouter({
+    db: deps.db,
+    documents: scannedDocuments,
+    formats: documentFormats,
+    receipts,
+    intake: receiptIntake,
+    storage,
+    claudeCodeModel: deps.ocrClaudeCodeModel,
+  }));
   app.route("/v1/ocr-ga", ocrGaRouter({ ga: ocrGa, gaRoot }));
   app.route("/v1/reconciliations", reconciliationsRouter({ db: deps.db, repo: reconciliations, receipts }));
   app.route("/v1/exports", exportsRouter({ db: deps.db, rules, accounts }));

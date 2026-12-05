@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Scan } from "./pages/Scan.js";
 import { Receipts } from "./pages/Receipts.js";
+import { Documents } from "./pages/Documents.js";
 import { Imports } from "./pages/Imports.js";
 import { Transactions } from "./pages/Transactions.js";
 import { Reconcile } from "./pages/Reconcile.js";
@@ -98,6 +99,7 @@ export function App() {
           {page === "subsidies" && <Subsidies />}
           {page === "scan" && <Scan />}
           {page === "receipts" && <Receipts />}
+          {page === "documents" && <Documents />}
           {page === "imports" && <Imports />}
           {page === "mail-history" && <MailHistory />}
           {page === "profiles" && <StatementProfiles />}

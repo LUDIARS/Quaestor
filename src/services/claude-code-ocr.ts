@@ -33,6 +33,11 @@ export interface ClaudeCodeOcrOptions {
    * null / 未指定は共有ライブラリの Claude 既定モデルを使用する。
    */
   model?: string | null;
+  /**
+   * prompt の組み立て。 既定はレシート OCR (buildPrompt)。 書類スキャン
+   * (spec/feature/scan-documents.md) は書類用の prompt を渡し、 同じ起動・ログ・timeout を使う。
+   */
+  promptFor?: (id: string, backendBaseUrl: string) => string;
 }
 
 export interface CompleteEvent {
@@ -65,7 +70,7 @@ export class ClaudeCodeOcr {
     onComplete?: (ev: CompleteEvent) => void,
   ): Promise<{ ok: boolean; pid: number | null; logFile: string; error?: string }> {
     return new Promise((resolveResult) => {
-      const prompt = buildPrompt(receiptId, this.opts.backendBaseUrl);
+      const prompt = (this.opts.promptFor ?? buildPrompt)(receiptId, this.opts.backendBaseUrl);
       const logFile = this.logPath(receiptId);
       const startedAt = Date.now();
       let resolved = false;

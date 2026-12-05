@@ -26,7 +26,7 @@ describe("mail_messages kind migration (v21)", () => {
 
     expect(db.prepare("SELECT * FROM mail_messages WHERE message_id = 'legacy-1'").get())
       .toMatchObject({ kind: "invoice", outcome: "committed" });
-    expect(db.pragma("user_version", { simple: true })).toBe(21);
+    expect(db.pragma("user_version", { simple: true })).toBe(22);
     for (const kind of ["ci_failure", "dependabot"]) {
       expect(() => insert(db, `${kind}-1`, kind)).not.toThrow();
     }
