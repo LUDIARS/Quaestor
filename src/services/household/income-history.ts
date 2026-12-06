@@ -25,8 +25,8 @@ import {
   freelanceValue,
   grossOf,
   salaryDocKind,
+  salaryDocPeriod,
   salaryValue,
-  withholdingSlipYear,
   type SalaryMaterial,
 } from "./income-history-rules.js";
 
@@ -49,9 +49,9 @@ function emptySalary(): SalaryMaterial {
 
 /** 給与系書類を年ごとの材料にまとめる */
 function collectSalary(db: Database.Database): Map<number, SalaryMaterial> {
-  const rows = db.prepare(`SELECT doc_type, date, amount, fields FROM scanned_documents
-    WHERE ocr_status IN ('done','manual') AND date IS NOT NULL`).all() as
-    { doc_type: string | null; date: string; amount: number | null; fields: string | null }[];
+  const rows = db.prepare(`SELECT id, doc_type, date, amount, fields FROM scanned_documents
+    WHERE ocr_status IN ('done','manual')`).all() as
+    { id: number; doc_type: string | null; date: string | null; amount: number | null; fields: string | null }[];
   const byYear = new Map<number, SalaryMaterial>();
   const payslipMonths = new Map<number, Set<string>>();
   const get = (y: number) => {
@@ -60,23 +60,24 @@ function collectSalary(db: Database.Database): Map<number, SalaryMaterial> {
     return m;
   };
   for (const r of rows) {
-    if (!isIsoDate(r.date)) continue;
     const kind = salaryDocKind(r.doc_type);
     if (!kind) continue;
-    const gross = grossOf(r.amount, parseDocumentFields(r.fields));
+    const fields = parseDocumentFields(r.fields);
+    const period = salaryDocPeriod(kind, r.date, fields);
+    if (!period) continue;
+    const gross = grossOf(r.amount, fields);
     if (gross == null) continue;
+    const m = get(period.year);
     if (kind === "withholding_slip") {
-      const m = get(withholdingSlipYear(r.date));
       m.withholdingTotal = (m.withholdingTotal ?? 0) + gross;
       continue;
     }
-    const year = Number(r.date.slice(0, 4));
-    const m = get(year);
     if (kind === "bonus_slip") { m.bonusTotal += gross; continue; }
     m.payslipTotal += gross;
-    let months = payslipMonths.get(year);
-    if (!months) { months = new Set(); payslipMonths.set(year, months); }
-    months.add(r.date.slice(0, 7));
+    let months = payslipMonths.get(period.year);
+    if (!months) { months = new Set(); payslipMonths.set(period.year, months); }
+    // 月が読めない明細は 1 枚を 1 か月として数える (同じ月の重複は月が読める場合だけ寄せる)
+    months.add(period.month != null ? String(period.month) : `doc:${r.id}`);
     m.payslipMonths = months.size;
   }
   return byYear;

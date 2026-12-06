@@ -33,6 +33,40 @@ export function withholdingSlipYear(date: string): number {
   return month <= 3 ? year - 1 : year;
 }
 
+const ERA_START: Record<string, number> = { 昭和: 1925, 平成: 1988, 令和: 2018 };
+
+/**
+ * 「平成27年4月分」「令和元年分」「2015年4月」などから西暦の年 (と月) を読む。 読めなければ null。
+ */
+export function parsePeriod(text: string | null | undefined): { year: number; month: number | null } | null {
+  if (!text) return null;
+  const s = text.normalize("NFKC");
+  const era = /(昭和|平成|令和)\s*(元|\d{1,2})\s*年(?:\s*(\d{1,2})\s*月)?/.exec(s);
+  const west = era ? null : /((?:19|20)\d{2})\s*[年/.-]\s*(?:(\d{1,2})\s*月?)?/.exec(s);
+  const year = era ? (ERA_START[era[1] ?? ""] ?? 0) + (era[2] === "元" ? 1 : Number(era[2])) : west ? Number(west[1]) : null;
+  if (year == null) return null;
+  const rawMonth = era ? era[3] : west?.[2];
+  const month = rawMonth ? Number(rawMonth) : null;
+  return { year, month: month != null && month >= 1 && month <= 12 ? month : null };
+}
+
+/**
+ * 給与系書類の年 (と月)。 書類の項目 (支給期間 pay_period / 対象年 tax_year) を優先し、 無ければ日付から。
+ * 源泉徴収票の対象年は項目どおり、 日付から読むときだけ年明けを前年分とみなす。
+ */
+export function salaryDocPeriod(
+  kind: Exclude<SalaryDocKind, null>,
+  date: string | null,
+  fields: { key: string; value: string }[],
+): { year: number; month: number | null } | null {
+  const key = kind === "withholding_slip" ? "tax_year" : "pay_period";
+  const fromField = parsePeriod(fields.find((f) => f.key === key)?.value);
+  if (fromField) return kind === "withholding_slip" ? { year: fromField.year, month: null } : fromField;
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (kind === "withholding_slip") return { year: withholdingSlipYear(date), month: null };
+  return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) };
+}
+
 export interface SalaryMaterial {
   /** 源泉徴収票の支払金額 (同じ年に複数の勤務先があれば合計) */
   withholdingTotal: number | null;

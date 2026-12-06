@@ -6,7 +6,9 @@ import {
   expenseValue,
   freelanceValue,
   grossOf,
+  parsePeriod,
   salaryDocKind,
+  salaryDocPeriod,
   salaryValue,
   withholdingSlipYear,
 } from "../src/services/household/income-history-rules.js";
@@ -47,6 +49,23 @@ describe("income-history rules (SPEC-INCOME-HISTORY-002)", () => {
     expect(expenseValue(120_000, 12).estimated).toBe(false);
     expect(expenseValue(0, 0).amount).toBeNull();
     expect(expenseValue(null, 6).amount).toBeNull();
+  });
+
+  it("和暦・西暦の期間から年と月を読む", () => {
+    expect(parsePeriod("平成27年4月分")).toEqual({ year: 2015, month: 4 });
+    expect(parsePeriod("平成２３年１２月分 給与")).toEqual({ year: 2011, month: 12 });
+    expect(parsePeriod("令和元年分")).toEqual({ year: 2019, month: null });
+    expect(parsePeriod("2016年3月")).toEqual({ year: 2016, month: 3 });
+    expect(parsePeriod("不明")).toBeNull();
+    expect(parsePeriod(null)).toBeNull();
+  });
+
+  it("給与系書類の年は項目を優先し、 無ければ日付から", () => {
+    expect(salaryDocPeriod("payslip", null, [{ key: "pay_period", value: "平成26年7月分" }])).toEqual({ year: 2014, month: 7 });
+    expect(salaryDocPeriod("withholding_slip", null, [{ key: "tax_year", value: "平成25年分" }])).toEqual({ year: 2013, month: null });
+    expect(salaryDocPeriod("withholding_slip", "2020-01-20", [])).toEqual({ year: 2019, month: null });
+    expect(salaryDocPeriod("bonus_slip", "2018-12-10", [])).toEqual({ year: 2018, month: 12 });
+    expect(salaryDocPeriod("payslip", null, [])).toBeNull();
   });
 
   it("額面は gross_pay を優先する", () => {
