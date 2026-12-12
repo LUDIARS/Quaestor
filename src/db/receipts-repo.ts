@@ -123,6 +123,16 @@ export class ReceiptsRepo {
    * 直近 windowSec 秒以内に同じ image_hash を持つ receipt を返す。
    * Scanner の投機的実行で同じフレームを連続送信した場合の dedup 用。
    */
+  /**
+   * 受け取りフォルダから取り込んだ画像の sha256 (metadata.source_sha256) で探す。
+   * 同じ画像を二度取り込まないための照合 (SPEC-RECEIPT-AUTO-INTAKE-003)。期間で区切らない。
+   */
+  findBySourceSha256(sha256: string): ReceiptRow | undefined {
+    return this.db
+      .prepare(`SELECT * FROM receipts WHERE json_extract(metadata, '$.source_sha256') = ? LIMIT 1`)
+      .get(sha256) as ReceiptRow | undefined;
+  }
+
   findRecentByImageHash(imageHash: string, windowSec: number = 30): ReceiptRow | undefined {
     const cutoff = nowSec() - windowSec;
     return this.db

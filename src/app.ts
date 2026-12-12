@@ -105,6 +105,7 @@ import { gmailOAuthRouter } from "./api/gmail-oauth.js";
 import type { GmailOAuth } from "./services/gmail-oauth.js";
 import { MailIntakeService, type MailIntakeConfig } from "./services/mail-intake-service.js";
 import { DuetInboxRunner } from "./services/duet-inbox-import.js";
+import { DUET_RECEIPT_MAX_BYTES, importDuetReceipts } from "./services/duet-inbox-receipts.js";
 import { MailActions } from "./services/mail-actions.js";
 import { MailWatchRunner } from "./services/mail-watch-runner.js";
 import { createRefreshTokenProvider, type MailSource } from "@ludiars/mail-inbox";
@@ -529,7 +530,13 @@ export function buildApp(deps: AppDeps): Hono {
     maxBytes: mailConfig.maxAttachmentBytes,
     documents: inboundDocuments,
     importInvoice: (message) => mailIntake.importExternalInvoice(message),
-  }, Math.max(60, deps.duetInbox?.intervalSec ?? 300) * 1000, deps.logger);
+  }, Math.max(60, deps.duetInbox?.intervalSec ?? 300) * 1000, deps.logger, () => importDuetReceipts({
+    dir: duetInboxDir,
+    maxBytes: DUET_RECEIPT_MAX_BYTES,
+    receipts,
+    storage,
+    afterImport: (receiptId) => { receiptIntake.afterOcr(receiptId); },
+  }));
   if (deps.startDuetInbox && duetInbox) {
     if (!deps.registerCleanup) throw new Error("duet inbox requires cleanup registration");
     duetInbox.start();

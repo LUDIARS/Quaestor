@@ -41,6 +41,7 @@ export type DuetFileStatus =
   | "missing_metadata"
   | "invalid_metadata"
   | "too_large"
+  | "unsupported_type"
   | "error";
 
 export interface DuetFileResult {
@@ -49,6 +50,8 @@ export interface DuetFileResult {
   status: DuetFileStatus;
   outcome?: string;
   reason?: string;
+  /** レシートとして取り込んだときの receipts.id (SPEC-RECEIPT-AUTO-INTAKE-003) */
+  receipt_id?: string;
 }
 
 export interface DuetInboxImportDeps {
@@ -149,6 +152,8 @@ export class DuetInboxRunner {
     private readonly deps: DuetInboxImportDeps,
     private readonly intervalMs: number,
     private readonly logger?: { info?(fields: Record<string, unknown>, message?: string): void; warn(fields: Record<string, unknown>, message?: string): void },
+    /** レシート画像 (receipts/) の取り込み。請求書 PDF の後に同じ回で回す (SPEC-RECEIPT-AUTO-INTAKE-003) */
+    private readonly importReceipts?: () => Promise<DuetFileResult[]>,
   ) {}
 
   start(): void {
@@ -167,7 +172,10 @@ export class DuetInboxRunner {
     if (this.running) return this.status();
     this.running = true;
     try {
-      this.lastResults = await importDuetInbox(this.deps);
+      this.lastResults = [
+        ...await importDuetInbox(this.deps),
+        ...(this.importReceipts ? await this.importReceipts() : []),
+      ];
       this.lastError = null;
       const imported = this.lastResults.filter((result) => result.status === "imported").length;
       const problems = this.lastResults.filter((result) => !["imported", "already_imported", "already_processed"].includes(result.status));

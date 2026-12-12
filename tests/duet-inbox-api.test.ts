@@ -66,4 +66,25 @@ describe("duet inbox API", () => {
     expect(row.kind).toBe("invoice");
     expect(db.prepare("SELECT COUNT(*) AS n FROM inbound_documents WHERE sha256 = ?").get(sha)).toEqual({ n: 1 });
   });
+
+  /** @implements SPEC-RECEIPT-AUTO-INTAKE-003 (spec/feature/receipt-auto-intake.md) */
+  it("imports a checked receipt image from receipts/ in the same run", async () => {
+    const inbox = mkdtempSync(join(tmpdir(), "quaestor-duet-api-receipt-"));
+    cleanup.push(() => rmSync(inbox, { recursive: true, force: true }));
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("receipt fixture")]);
+    const sha = createHash("sha256").update(jpeg).digest("hex");
+    mkdirSync(join(inbox, "receipts"), { recursive: true });
+    writeFileSync(join(inbox, "receipts", `${sha}.jpg`), jpeg);
+    mkdirSync(join(inbox, DUET_META_DIR), { recursive: true });
+    writeFileSync(join(inbox, DUET_META_DIR, `${sha}.json`), JSON.stringify({ version: 1, kind: "receipt", sha256: sha,
+      source: "artifact", captured_at: "2026-12-11T12:30:00+09:00",
+      values: { doc_type: "receipt", date: "2026-12-11", payee: "テスト商店", total: 540, tax: 40, payment_method: null,
+        items: [{ name: "パン", qty: 2, amount: 540 }], note: null } }));
+    const app = build(inbox);
+    const response = await app.request("http://127.0.0.1/v1/mail/duet-inbox/import", { method: "POST" }, env);
+    const body = await response.json() as { last_results: Array<{ status: string; receipt_id?: string }> };
+    expect(body.last_results).toEqual([expect.objectContaining({ filename: `receipts/${sha}.jpg`, status: "imported" })]);
+    const row = db.prepare("SELECT ocr_status, date, payee, total FROM receipts WHERE id = ?").get(body.last_results[0].receipt_id);
+    expect(row).toMatchObject({ date: "2026-12-11", payee: "テスト商店", total: 540 });
+  });
 });
