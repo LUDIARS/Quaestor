@@ -2,6 +2,7 @@
  * Hono アプリ組み立て。 server.ts と test の双方から呼ぶ。
  */
 
+import { existsSync } from "node:fs";
 import { Hono } from "hono";
 import { runtimeVersionFromEnvironment } from "./services/runtime-version.js";
 import type Database from "better-sqlite3";
@@ -103,6 +104,7 @@ import { MailIgnoreGroupsRepo } from "./db/mail-ignore-groups-repo.js";
 import { gmailOAuthRouter } from "./api/gmail-oauth.js";
 import type { GmailOAuth } from "./services/gmail-oauth.js";
 import { MailIntakeService, type MailIntakeConfig } from "./services/mail-intake-service.js";
+import { DuetInboxRunner } from "./services/duet-inbox-import.js";
 import { MailActions } from "./services/mail-actions.js";
 import { MailWatchRunner } from "./services/mail-watch-runner.js";
 import { createRefreshTokenProvider, type MailSource } from "@ludiars/mail-inbox";
@@ -282,6 +284,10 @@ export interface AppDeps {
   /** true のときだけ Pub/Sub 購読を張る。テストとビルド時の常駐を避けるため既定 false */
   startMailWatch?: boolean;
   startMailCrawler?: boolean;
+  /** Duet の受け取りフォルダ (SPEC-MAIL-INTAKE-007)。dir が無ければ取り込み口を作らない */
+  duetInbox?: { dir: string | null; intervalSec: number };
+  /** true のときだけ受け取りフォルダを定期的に見る (常駐プロセスのみ) */
+  startDuetInbox?: boolean;
   /** buildApp が所有する timer / background I/O 等を、プロセス終了時に解放するための登録先。 */
   registerCleanup?: (cleanup: () => void | Promise<void>) => void;
 }
@@ -513,6 +519,21 @@ export function buildApp(deps: AppDeps): Hono {
     if (!deps.registerCleanup) throw new Error("mail crawler requires cleanup registration");
     mailCrawler.start();
     deps.registerCleanup(() => mailCrawler.stop());
+  }
+  const duetInboxDir = deps.duetInbox?.dir ?? null;
+  if (duetInboxDir !== null && !existsSync(duetInboxDir)) {
+    throw new Error(`duet inbox folder does not exist: ${duetInboxDir}`);
+  }
+  const duetInbox = duetInboxDir === null ? undefined : new DuetInboxRunner({
+    dir: duetInboxDir,
+    maxBytes: mailConfig.maxAttachmentBytes,
+    documents: inboundDocuments,
+    importInvoice: (message) => mailIntake.importExternalInvoice(message),
+  }, Math.max(60, deps.duetInbox?.intervalSec ?? 300) * 1000, deps.logger);
+  if (deps.startDuetInbox && duetInbox) {
+    if (!deps.registerCleanup) throw new Error("duet inbox requires cleanup registration");
+    duetInbox.start();
+    deps.registerCleanup(() => duetInbox.stop());
   }
   // Pub/Sub 購読は設定と鍵が揃っているときだけ張る。 欠けていれば理由付きで disabled のまま。
   const mailWatch = new MailWatchRunner({
@@ -746,6 +767,7 @@ export function buildApp(deps: AppDeps): Hono {
     documents: inboundDocuments,
     documentsRoot: mailConfig.documentsRoot,
     receiptStorage: storage,
+    duetInbox,
   }));
 
   return app;

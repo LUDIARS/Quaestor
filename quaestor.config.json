@@ -23,6 +23,11 @@
       "labelIds": ["INBOX"],
       "repoAllowlist": ["LUDIARS/*"]
     },
+    "duetInbox": {
+      "$comment": "Duet が Gmail から取り出して置いた請求書 PDF の受け取りフォルダ (spec/feature/mail-intake.md SPEC-MAIL-INTAKE-007)。null で無効。",
+      "dir": "E:/Document/Duet-Inbox",
+      "intervalSec": 300
+    },
     "rules": [
       { "kind": "ci_failure", "fromDomains": ["github.com"], "subjectAny": ["run failed"] },
       { "kind": "dependabot", "fromDomains": ["github.com"], "subjectAny": ["dependabot", "security alert"] },

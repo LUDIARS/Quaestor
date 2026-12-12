@@ -35,6 +35,14 @@ export interface AppConfig {
       /** ci_failure で委託を起動してよいリポジトリ (owner/name、 末尾 /* で owner 配下) */
       repoAllowlist: string[];
     };
+    /**
+     * Duet が置いた請求書 PDF の受け取りフォルダ (spec/feature/mail-intake.md SPEC-MAIL-INTAKE-007)。
+     * dir が null なら取り込まない。env QUAESTOR_DUET_INBOX_DIR が優先。
+     */
+    duetInbox: {
+      dir: string | null;
+      intervalSec: number;
+    };
   };
   server: {
     host: string;
@@ -170,6 +178,10 @@ const DEFAULTS: AppConfig = {
         fromDomains: ["freee.co.jp", "moneyforward.com", "misoca.jp", "invoice.ne.jp"],
       },
     ],
+    duetInbox: {
+      dir: null,
+      intervalSec: 300,
+    },
     realtime: {
       enabled: false,
       topicName: null,
@@ -248,6 +260,10 @@ export function loadAppConfig(file = "quaestor.config.json"): AppConfig {
           fromFile?.mailIntake?.realtime?.repoAllowlist,
           DEFAULTS.mailIntake.realtime.repoAllowlist,
         ),
+      },
+      duetInbox: {
+        dir: strOrNull(env("QUAESTOR_DUET_INBOX_DIR"), fromFile?.mailIntake?.duetInbox?.dir),
+        intervalSec: num(undefined, fromFile?.mailIntake?.duetInbox?.intervalSec, DEFAULTS.mailIntake.duetInbox.intervalSec),
       },
     },
     server: {

@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { InboundDocumentRow, InboundDocumentsRepo } from "../db/inbound-documents-repo.js";
 import type { MailMessagesRepo } from "../db/mail-messages-repo.js";
+import type { DuetInboxRunner } from "../services/duet-inbox-import.js";
 import type { MailIntakeService } from "../services/mail-intake-service.js";
 import type { MailIgnoreEngine } from "../services/mail-ignore-engine.js";
 import type { MailCrawler } from "../services/mail-crawler.js";
@@ -39,6 +40,8 @@ export interface MailIntakeApiDeps {
   documents: InboundDocumentsRepo;
   documentsRoot: string;
   receiptStorage: ReceiptStorage;
+  /** Duet の受け取りフォルダ。未設定なら disabled を 200 で返す (SPEC-MAIL-INTAKE-007) */
+  duetInbox?: DuetInboxRunner;
 }
 
 /**
@@ -55,6 +58,10 @@ export function mailIntakeRouter(deps: MailIntakeApiDeps): Hono {
     c.header("Cache-Control", "no-store");
     await next();
   });
+
+  const duetDisabled = { enabled: false, reason: "mailIntake.duetInbox.dir is not set" };
+  app.get("/duet-inbox", (c) => c.json(deps.duetInbox?.status() ?? duetDisabled));
+  app.post("/duet-inbox/import", async (c) => c.json(deps.duetInbox ? await deps.duetInbox.runOnce() : duetDisabled));
 
   app.post("/sweep", async (c) => {
     if (deps.crawler) return c.json({ error: "crawler owns ingestion; inspect /v1/mail/crawler" }, 409);

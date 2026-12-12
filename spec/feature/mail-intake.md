@@ -15,3 +15,14 @@ Gmail の受信メールを決定的に分類し、請求書 PDF の取り込み
   `message_id` が NULL であり得ることを前提にする (spec/feature/scan-document-kinds.md SPEC-SCAN-KIND-005)。
 - SPEC-MAIL-INTAKE-005: ルールは先頭一致で、未一致は ignore とする。
 - SPEC-MAIL-INTAKE-006: invoice/cloud_notice は結果にかかわらず message_id ごとに一通通知する。
+- SPEC-MAIL-INTAKE-007: Duet の受け取りフォルダ (`mailIntake.duetInbox.dir`、env `QUAESTOR_DUET_INBOX_DIR` が優先) に置かれた
+  請求書 PDF を、Gmail 取得と同じ請求書処理 (SHA-256 の重複はじき・PDF 抽出・receipts 化) で取り込む。Quaestor 自身の
+  Gmail 認証に依らない補完経路 (2026-12-12、K.M. さん: Gmail 認証切れを避けるために Duet へ移す)。
+  - フォルダは本社 PC の受け取り役セッション (Castra の `duet-pdf-inbox` スキル) が書く。PDF はフォルダ直下、メール側の情報は
+    `.duet-inbox/meta/<sha256>.json` (`version`・`sha256`・`gmail_message_id`・`gmail_thread_id`?・`from_address`・`from_name`?・
+    `subject`・`received_at` ISO 8601)。情報が無い・壊れている・別ファイルの sha256 の PDF は取り込まず理由を状態に出す。
+  - 送り手が請求書として選んだメールなので、ルールの分類に関係なく invoice として扱う (一致したルールの番号は記録)。
+    同じ Gmail message_id は二度処理しない (SPEC-MAIL-INTAKE-001)。通知・学習は行わない (Gmail の回収と同じ)。
+  - フォルダ直下の `.pdf` だけを `intervalSec` (既定 300 秒、最短 60 秒) ごとに見る。ファイルは書き換えも削除もしない。
+    設定したフォルダが無ければ起動を拒否する。状態は `GET /v1/mail/duet-inbox`、すぐ見るときは `POST /v1/mail/duet-inbox/import` (loopback のみ)。
+    ログはファイル名と状態だけ (件名・差出人は出さない、SPEC-MAIL-INTAKE-002)。

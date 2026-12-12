@@ -328,6 +328,30 @@ export class MailIntakeService {
     }
   }
 
+  /**
+   * Gmail を経ずに届いた請求書メール (Duet が Gmail から取り出して PC に置いた PDF) を、Gmail 取得と
+   * 同じ請求書処理 (processInvoice: SHA-256 の重複はじき・PDF 抽出・receipts 化) で取り込む。
+   * 送り手が請求書として選んだメールなので、ルールの分類に関係なく invoice として扱う (一致したルールの
+   * 番号は記録する)。同じ message_id は二度処理しない。通知・学習は行わない (recoverLocally と同じ)。
+   *
+   * @implements SPEC-MAIL-INTAKE-007 (spec/feature/mail-intake.md)
+   */
+  async importExternalInvoice(message: MailMessage): Promise<{ status: "imported" | "already_processed" | "error"; outcome: string }> {
+    const rules = classifyMail(message, this.deps.config.rules);
+    const classified: MailClassification = { kind: "invoice", ruleIndex: rules.kind === "invoice" ? rules.ruleIndex : null };
+    if (!this.claim(message, classified)) {
+      return { status: "already_processed", outcome: this.deps.messages.outcome(message.id)?.outcome ?? "unknown" };
+    }
+    try {
+      const { outcome } = await this.processInvoice(message, true, emptyResult(1));
+      if (!this.deps.messages.updateOutcome(message.id, outcome, null)) throw new Error("claim_missing");
+      return { status: "imported", outcome };
+    } catch (error) {
+      this.deps.messages.updateOutcome(message.id, "error", safeErrorKind(error));
+      return { status: "error", outcome: safeErrorKind(error) };
+    }
+  }
+
   /** @implements SPEC-MAIL-INTAKE-004 (spec/feature/mail-intake.md) */
   async commitDocument(
     id: string,

@@ -6,7 +6,7 @@ import { assertLocalTestAllowed, gaBenchSidecarUrlOf, loadAppConfig, sidecarUrlO
 
 const ENV_KEYS = [
   "QUAESTOR_GMAIL_OAUTH_ORIGIN",
-  "QUAESTOR_HOST", "QUAESTOR_PORT", "QUAESTOR_LOG_LEVEL",
+  "QUAESTOR_HOST", "QUAESTOR_PORT", "QUAESTOR_LOG_LEVEL", "QUAESTOR_DUET_INBOX_DIR",
   "QUAESTOR_DB", "QUAESTOR_RECEIPTS_ROOT",
   "QUAESTOR_OCR_WORKER", "QUAESTOR_OCR_INTERVAL_MS", "QUAESTOR_OCR_CLAUDE_MODEL",
   "QUAESTOR_OCR_SIDECAR_MANAGE", "QUAESTOR_OCR_SIDECAR_PORT",
@@ -156,7 +156,16 @@ describe("app-config loader (§7.1)", () => {
         labelIds: ["INBOX"],
         repoAllowlist: ["LUDIARS/*"],
       },
+      duetInbox: { dir: null, intervalSec: 300 },
     });
+  });
+
+  it("mailIntake.duetInbox: 既定は無効、ファイルで設定でき、env がファイルより優先する", () => {
+    const p = join(dir, "duet.json");
+    writeFileSync(p, JSON.stringify({ mailIntake: { duetInbox: { dir: "E:/inbox", intervalSec: 120 } } }), "utf8");
+    expect(loadAppConfig(p).mailIntake.duetInbox).toEqual({ dir: "E:/inbox", intervalSec: 120 });
+    process.env.QUAESTOR_DUET_INBOX_DIR = "D:/other";
+    expect(loadAppConfig(p).mailIntake.duetInbox.dir).toBe("D:/other");
   });
 
   it("mailIntake.realtime: ファイル値を読み、topic / subscription 未設定は null のまま", () => {
