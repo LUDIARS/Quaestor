@@ -41,6 +41,8 @@ const ValuesSchema = z.object({
   payment_method: z.string().max(60).nullable(),
   items: z.array(ItemSchema).max(MAX_ITEMS),
   note: z.string().max(500).nullable(),
+  /** ページが確認なしで送った、確度の低い読み取り。要確認 (ocr_status "manual") に回し、自動投入しない。 */
+  review: z.boolean().optional(),
 });
 
 const ReceiptMetaSchema = z.object({
@@ -108,7 +110,7 @@ function importOne(deps: DuetReceiptImportDeps, meta: DuetReceiptMeta, data: Buf
   const saved = deps.storage.save(id, data, capturedAt, ext);
   deps.receipts.setImagePath(id, saved.relativePath);
   deps.receipts.setOcrResult(id, {
-    ocr_status: "done",
+    ocr_status: values.review ? "manual" : "done",
     date: values.date,
     payee: values.payee,
     total: values.total,
@@ -162,8 +164,8 @@ export async function importDuetReceipts(deps: DuetReceiptImportDeps): Promise<D
         continue;
       }
       const receiptId = importOne(deps, meta, data, ext);
-      // 請求書・その他は自動投入せず、画面での確認に残す。
-      if (meta.values.doc_type === "receipt") deps.afterImport(receiptId);
+      // 請求書・その他と、確度が低く要確認のものは自動投入せず、画面での確認に残す。
+      if (meta.values.doc_type === "receipt" && !meta.values.review) deps.afterImport(receiptId);
       results.push({ filename, sha256, status: "imported", receipt_id: receiptId });
     } catch (error) {
       results.push({ filename, status: "error", reason: (error as Error).message });

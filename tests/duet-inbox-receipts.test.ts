@@ -115,6 +115,17 @@ describe("importDuetReceipts", () => {
     expect(afterImport).toEqual([]);
   });
 
+  it("sends low-confidence reads to review (manual) instead of auto-intake", async () => {
+    writeImage("c.jpg", JPEG);
+    writeMeta(SHA, {}, { review: true });
+
+    const [result] = await importDuetReceipts(deps());
+
+    expect(result.status).toBe("imported");
+    expect(receipts.find(result.receipt_id!)).toMatchObject({ ocr_status: "manual", total: 1280 });
+    expect(afterImport).toEqual([]);
+  });
+
   it("reports missing, broken and mismatched metadata without importing", async () => {
     writeImage("a.jpg", JPEG);
     expect((await importDuetReceipts(deps()))[0].status).toBe("missing_metadata");

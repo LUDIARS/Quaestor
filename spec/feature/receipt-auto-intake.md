@@ -49,12 +49,15 @@ claude.ai の「書類取り込み」ページ (Artifact) で本人がレシー�
 - 置き場所: 画像は `<受け取りフォルダ>/receipts/` 直下の `.jpg` / `.jpeg` / `.png`。値は `.duet-inbox/meta/<sha256>.json`。
 - 値の形: `version: 1`、`kind: "receipt"`、`source: "artifact"`、`sha256`、`captured_at`、`values`。
   `values` は `doc_type` (receipt / invoice / other)、`date` (YYYY-MM-DD)、`payee`、`total` (円の整数)、`tax`、
-  `payment_method`、`items` (`name` / `qty` / `amount`、60 件まで)、`note`。形が違えば取り込まず `invalid_metadata`。
+  `payment_method`、`items` (`name` / `qty` / `amount`、60 件まで)、`note`、任意の `review` (真偽値)。
+  形が違えば取り込まず `invalid_metadata`。
 - 画像の種類は中身の先頭バイトで決める (JPEG / PNG 以外は `unsupported_type`)。上限は手動の登録口と同じ 25MB。
 - 取り込みは受け取りフォルダの定期実行・`POST /v1/mail/duet-inbox/import` と同じ回で、請求書 PDF の後に行う。
 - 取り込んだレシートは `ocr_status: done` で、読み取った値をそのまま入れ、`metadata.source_sha256` に画像の sha256 を残す。
   同じ sha256 は二度取り込まない (`already_imported`)。
 - `doc_type: receipt` だけを SPEC-RECEIPT-AUTO-INTAKE-001 の自動投入・突合に渡す。請求書・その他は画面での確認に残す。
+- ページは撮影後に確認なしで保存する。読み取りの確度が低いとページが判断したものは `review: true` で届く。
+  これは `ocr_status: manual` (要確認) で取り込み、自動投入・突合に渡さない。
 - 受け取りフォルダのファイルは書き換えも削除もしない。状態には画像ファイル名・sha256・状態・`receipt_id` だけを出す。
 
 ## 応答
