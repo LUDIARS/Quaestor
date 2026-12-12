@@ -36,7 +36,7 @@ services:
     runtime: node
     cwd: ${ARS_ROOT}/Quaestor/web
     command: npm run dev -- --port 5117 --strictPort
-    autostart: false
+    autostart: true
     allow_hot_reload: true
     health:
       type: http
